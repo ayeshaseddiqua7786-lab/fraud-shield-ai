@@ -1,0 +1,109 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import type { User } from 'firebase/auth'
+import {
+  continueWithGoogle,
+  firebaseConfigured,
+  loginWithEmail,
+  logout,
+  observeAuth,
+  registerWithEmail,
+  resetPassword,
+} from './firebase'
+import { sendEmailVerification as resendVerification } from 'firebase/auth'
+import './App.css'
+
+export function AuthGate({ children }: { children: (user: User) => ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => observeAuth((next) => {
+    setUser(next)
+    setChecking(false)
+  }), [])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage('')
+    try {
+      if (mode === 'register') {
+        await registerWithEmail(email, password, name)
+        setMessage('Account created. Verify your email before signing in.')
+        await logout()
+      } else if (mode === 'reset') {
+        await resetPassword(email)
+        setMessage('Password reset instructions were sent to your email.')
+      } else {
+        await loginWithEmail(email, password)
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Authentication could not be completed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function google() {
+    setBusy(true)
+    setMessage('')
+    try {
+      await continueWithGoogle()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Google sign-in could not be completed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (checking) return <div className="auth-page"><div className="auth-card">Checking session…</div></div>
+
+  if (!firebaseConfigured) {
+    return <div className="auth-page">
+      <div className="auth-card">
+        <span className="section-kicker">CONFIGURATION REQUIRED</span>
+        <h1>Firebase Authentication</h1>
+        <p>Set the Vite Firebase web configuration variables, then restart the frontend.</p>
+        {children(null as unknown as User)}
+      </div>
+    </div>
+  }
+
+  if (!user) {
+    return <div className="auth-page">
+      <form className="auth-card" onSubmit={submit}>
+        <span className="section-kicker">FRAUD SHIELD ACCOUNT</span>
+        <h1>{mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Welcome back'}</h1>
+        {mode !== 'reset' && <button type="button" className="button button-primary auth-google" onClick={google} disabled={busy}>Continue with Google</button>}
+        {mode !== 'reset' && <div className="auth-divider"><span /> OR <span /></div>}
+        {mode === 'register' && <input className="auth-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="Full name" required />}
+        <input className="auth-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" required />
+        {mode !== 'reset' && <input className="auth-input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" minLength={6} required />}
+        {message && <div className="form-error" role="alert">{message}</div>}
+        <button className="button button-primary" type="submit" disabled={busy}>{mode === 'register' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in'}</button>
+        <div className="auth-links">
+          {mode !== 'login' && <button type="button" onClick={() => setMode('login')}>Back to sign in</button>}
+          {mode === 'login' && <button type="button" onClick={() => setMode('register')}>Create account</button>}
+          {mode === 'login' && <button type="button" onClick={() => setMode('reset')}>Forgot password</button>}
+        </div>
+      </form>
+    </div>
+  }
+
+  if (!user.emailVerified && user.providerData.every((provider) => provider.providerId !== 'google.com')) {
+    return <div className="auth-page"><div className="auth-card">
+      <span className="section-kicker">EMAIL VERIFICATION REQUIRED</span>
+      <h1>Verify your email</h1>
+      <p>Check your inbox, then sign in again after verification.</p>
+      <button className="button button-quiet" onClick={() => resendVerification(user).catch(() => undefined)}>Resend verification email</button>
+      <button className="button button-primary" onClick={async () => { await logout(); window.location.reload() }}>Sign out</button>
+    </div></div>
+  }
+
+  return <>{children(user)}</>
+}
