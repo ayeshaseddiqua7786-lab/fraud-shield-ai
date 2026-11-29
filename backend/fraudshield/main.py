@@ -78,6 +78,7 @@ allowed_origins = [origin.strip() for origin in os.getenv("FRONTEND_ORIGINS", "h
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
@@ -119,6 +120,11 @@ async def health() -> dict[str, object]:
         "gmail_oauth_configured": bool(os.getenv("GOOGLE_OAUTH_CLIENT_ID") and os.getenv("GOOGLE_OAUTH_CLIENT_SECRET") and os.getenv("GOOGLE_OAUTH_REDIRECT_URI")),
         "safe_browsing_configured": bool(os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "").strip()),
     }
+
+
+@app.get("/health")
+async def short_health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.post("/api/analyze/message", response_model=AnalysisResponse)

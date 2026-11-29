@@ -47,8 +47,10 @@ def test_url_rejects_non_web_schemes():
 def test_url_does_not_make_network_request_without_ai_key(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     response = request("POST", "/api/analyze/url", json={"content": "https://example.com/account/verify"})
-    assert response.status_code == 503
-    assert "not configured" in response.json()["detail"].lower()
+    assert response.status_code == 200
+    payload = response.json()
+    assert "Heuristic-only" in payload["summary"]
+    assert payload["domain"] == "example.com"
 
 
 def test_url_sends_static_signals_to_ai_without_opening_it(monkeypatch):
@@ -149,3 +151,25 @@ def test_gemini_prompt_keeps_delimiter_like_text_encoded(monkeypatch):
     monkeypatch.setattr("fraudshield.ai_service.httpx.AsyncClient", FakeClient)
     result = asyncio.run(analyze_with_gemini(content=submitted, content_kind="test message"))
     assert result.risk_level == "MEDIUM"
+
+
+def test_url_uses_heuristic_fallback_without_ai_key(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    response = request("POST", "/api/analyze/url", json={"content": "https://example.com/account/verify"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["risk_level"] in {"MEDIUM", "HIGH", "CRITICAL"}
+    assert "Heuristic-only" in payload["summary"]
+    assert payload["domain"] == "example.com"
+
+
+def test_bad_looking_url_returns_high_risk_heuristics(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    url = "http://paypal.login.secure-verify.xyz:8080/account/verify"
+    response = request("POST", "/api/analyze/url", json={"content": url})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["risk_level"] in {"HIGH", "CRITICAL"}
+    assert payload["uses_https"] is False
+    assert payload["domain"] == "paypal.login.secure-verify.xyz"
+    assert any("non-standard port" in flag for flag in payload["red_flags"])

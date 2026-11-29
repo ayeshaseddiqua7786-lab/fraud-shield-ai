@@ -12,6 +12,25 @@ import {
 import { sendEmailVerification as resendVerification } from 'firebase/auth'
 import './App.css'
 
+function authenticationErrorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error && 'message' in error) {
+    const firebaseError = error as { code: string; message: string }
+    switch (firebaseError.code) {
+      case 'auth/email-already-in-use': return 'This email is already registered. Sign in or reset your password.'
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password': return 'Incorrect email or password.'
+      case 'auth/user-not-found': return 'No account was found for this email.'
+      case 'auth/weak-password': return 'Use a stronger password with at least 6 characters.'
+      case 'auth/invalid-email': return 'Enter a valid email address.'
+      case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes and try again.'
+      case 'auth/popup-closed-by-user': return 'Google sign-in was cancelled.'
+      case 'auth/network-request-failed': return 'Network error. Check your connection and try again.'
+      default: return firebaseError.message
+    }
+  }
+  return error instanceof Error ? error.message : 'Authentication could not be completed.'
+}
+
 export function AuthGate({ children }: { children: (user: User) => ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [checking, setChecking] = useState(true)
@@ -47,7 +66,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
         }
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Authentication could not be completed.')
+      setMessage(authenticationErrorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -59,7 +78,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
     try {
       await continueWithGoogle()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Google sign-in could not be completed.')
+      setMessage(authenticationErrorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -73,7 +92,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
       await resendVerification(user)
       setMessage('A fresh verification email was sent.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'The verification email could not be sent.')
+      setMessage(authenticationErrorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -91,7 +110,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
         setMessage('Email is still unverified. Open the verification link from your inbox, including any spam folder.')
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Verification status could not be checked.')
+      setMessage(authenticationErrorMessage(error))
     } finally {
       setBusy(false)
     }
