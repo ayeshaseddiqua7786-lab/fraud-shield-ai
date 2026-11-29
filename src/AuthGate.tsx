@@ -34,13 +34,17 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
     try {
       if (mode === 'register') {
         await registerWithEmail(email, password, name)
-        setMessage('Account created. Verify your email before signing in.')
+        setMessage('Verification email sent. Open the email and verify this account before signing in.')
         await logout()
       } else if (mode === 'reset') {
         await resetPassword(email)
         setMessage('Password reset instructions were sent to your email.')
       } else {
-        await loginWithEmail(email, password)
+        const signedInUser = await loginWithEmail(email, password)
+        if (!signedInUser.emailVerified) {
+          setMessage('Your email is not verified yet. Open the verification email, then sign in again.')
+          await logout()
+        }
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Authentication could not be completed.')
@@ -56,6 +60,38 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
       await continueWithGoogle()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Google sign-in could not be completed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function resendVerificationEmail() {
+    if (!user) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await resendVerification(user)
+      setMessage('A fresh verification email was sent.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'The verification email could not be sent.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function checkVerification() {
+    if (!user) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await user.reload()
+      if (user.emailVerified) {
+        window.location.reload()
+      } else {
+        setMessage('Email is still unverified. Open the verification link from your inbox, including any spam folder.')
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Verification status could not be checked.')
     } finally {
       setBusy(false)
     }
@@ -81,9 +117,9 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
         <h1>{mode === 'register' ? 'Create your account' : mode === 'reset' ? 'Reset password' : 'Welcome back'}</h1>
         {mode !== 'reset' && <button type="button" className="button button-primary auth-google" onClick={google} disabled={busy}>Continue with Google</button>}
         {mode !== 'reset' && <div className="auth-divider"><span /> OR <span /></div>}
-        {mode === 'register' && <input className="auth-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="Full name" required />}
-        <input className="auth-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" required />
-        {mode !== 'reset' && <input className="auth-input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" minLength={6} required />}
+        {mode === 'register' && <input className="auth-input" value={name} onChange={(event) => setName(event.target.value)} placeholder="Full name" required autoComplete="name" />}
+        <input className="auth-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email address" required autoComplete="email" inputMode="email" />
+        {mode !== 'reset' && <input className="auth-input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" minLength={6} required autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />}
         {message && <div className="form-error" role="alert">{message}</div>}
         <button className="button button-primary" type="submit" disabled={busy}>{mode === 'register' ? 'Create account' : mode === 'reset' ? 'Send reset email' : 'Sign in'}</button>
         <div className="auth-links">
@@ -99,9 +135,11 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
     return <div className="auth-page"><div className="auth-card">
       <span className="section-kicker">EMAIL VERIFICATION REQUIRED</span>
       <h1>Verify your email</h1>
-      <p>Check your inbox, then sign in again after verification.</p>
-      <button className="button button-quiet" onClick={() => resendVerification(user).catch(() => undefined)}>Resend verification email</button>
-      <button className="button button-primary" onClick={async () => { await logout(); window.location.reload() }}>Sign out</button>
+      <p>Check your inbox, then open the verification link. After verification, check again or sign in again.</p>
+      {message && <div className="form-error" role="alert">{message}</div>}
+      <button className="button button-quiet" onClick={resendVerificationEmail} disabled={busy}>Resend verification email</button>
+      <button className="button button-primary" onClick={checkVerification} disabled={busy}>I have verified my email</button>
+      <button className="button button-quiet" onClick={async () => { await logout(); window.location.reload() }}>Sign out</button>
     </div></div>
   }
 
