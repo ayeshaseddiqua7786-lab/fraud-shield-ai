@@ -123,8 +123,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
       <div className="auth-card">
         <span className="section-kicker">CONFIGURATION REQUIRED</span>
         <h1>Firebase Authentication</h1>
-        <p>Set the Vite Firebase web configuration variables, then restart the frontend.</p>
-        {children(null as unknown as User)}
+        <p>Set the Vite Firebase web configuration variables, then redeploy the frontend.</p>
       </div>
     </div>
   }

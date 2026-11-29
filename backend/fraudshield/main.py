@@ -388,3 +388,15 @@ async def analyze_image(file: UploadFile = File(...)) -> AnalysisResponse:
         content_kind="screenshot image",
         image_mime_type=file.content_type,
     )
+
+
+@app.get("/")
+async def root() -> dict[str, object]:
+    return {
+        "service": "Fraud Shield API",
+        "status": "ok",
+        "health": "/health",
+        "api_health": "/api/health",
+        "documentation": "/docs",
+        "frontend": "https://fraud-shield-ai-sigma.vercel.app",
+    }
