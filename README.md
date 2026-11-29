@@ -49,7 +49,7 @@ If `GEMINI_API_KEY` is absent, the interface remains usable for navigation and v
 | Variable | Location | Purpose |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Backend secret store | Authenticates Gemini requests; never expose in frontend builds. |
-| `GEMINI_MODEL` | Backend | Gemini model name; defaults to `gemini-3.5-flash`. |
+| `GEMINI_MODEL` | Backend | Gemini model name; defaults to `gemini-3-flash-preview`. |
 | `FRONTEND_ORIGINS` | Backend | Comma-separated exact browser origins allowed by CORS. |
 | `VITE_API_BASE_URL` | Frontend build | Backend origin, without `/api`; leave blank locally to use the Vite proxy. |
 

@@ -114,7 +114,7 @@ async def health() -> dict[str, object]:
     return {
         "status": "ok",
         "gemini_configured": gemini_configured(),
-        "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        "model": os.getenv("GEMINI_MODEL", "gemini-3-flash-preview"),
         "firebase_admin_configured": bool(os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON") or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")),
         "gmail_oauth_configured": bool(os.getenv("GOOGLE_OAUTH_CLIENT_ID") and os.getenv("GOOGLE_OAUTH_CLIENT_SECRET") and os.getenv("GOOGLE_OAUTH_REDIRECT_URI")),
         "safe_browsing_configured": bool(os.getenv("GOOGLE_SAFE_BROWSING_API_KEY", "").strip()),
